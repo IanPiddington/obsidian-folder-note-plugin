@@ -3,7 +3,6 @@ import {
     MarkdownView
 } from 'obsidian';
 
-import * as Yaml from 'yaml';
 import { FolderBrief } from './folder-brief';
 import { FolderNote } from './folder-note';
 import { ccardProcessor } from './ccard-block';
@@ -17,10 +16,6 @@ import {
 // ------------------------------------------------------------
 // FolderNotePlugin
 // ------------------------------------------------------------
-
-enum NoteFileMethod {
-    Index, Inside, Outside,
-}
 
 export default class FolderNotePlugin extends Plugin {
     settings: FolderNotePluginSettings;
@@ -53,7 +48,13 @@ export default class FolderNotePlugin extends Plugin {
         // for file explorer click
         this.registerDomEvent(document, 'click', (evt: MouseEvent) => {
             // get the folder path
-            const elemTarget = (evt.target as Element);
+            const elemTarget = evt.target;
+            if (!(elemTarget instanceof HTMLElement)) return;
+            // a folder that is being renamed
+            if (elemTarget.isContentEditable) return;
+            // Obsidian uses Shift and Alt + Click to select several items
+            if (evt.shiftKey) return;
+            if (evt.altKey && this.settings.folderNoteKey != 'alt') return;
             var folderElem = this.folderNote.setByFolderElement(elemTarget);
 
             // open the infor note
@@ -78,13 +79,14 @@ export default class FolderNotePlugin extends Plugin {
             callback: async () => {
                 const view = this.app.workspace.getActiveViewOfType(MarkdownView);
                 if (view) {
-                    const editor = view.sourceMode.cmEditor;
-                    const activeFile = this.app.workspace.getActiveFile();
+                    const editor = view.editor;
+                    const activeFile = view.file;
+                    if (!activeFile) return;
                     // generate brief
                     let folderBrief = new FolderBrief(this.app);
                     let folderPath = await this.folderNote.getNoteFolderBriefPath(activeFile.path);
                     let briefCards = await folderBrief.makeBriefCards(folderPath, activeFile.path);
-                    editor.replaceSelection(briefCards.getYamlCode(), "end");
+                    editor.replaceSelection(briefCards.getYamlCode());
                 }
             },
             hotkeys: []
@@ -96,7 +98,8 @@ export default class FolderNotePlugin extends Plugin {
             callback: async () => {
                 const view = this.app.workspace.getActiveViewOfType(MarkdownView);
                 if (view) {
-                    const activeFile = this.app.workspace.getActiveFile();
+                    const activeFile = view.file;
+                    if (!activeFile) return;
                     this.folderNote.setByNotePath(activeFile.path);
                     await this.folderNote.newNoteFolder();
                 }
@@ -119,7 +122,7 @@ export default class FolderNotePlugin extends Plugin {
     }
 
     async loadSettings() {
-        this.settings = Object.assign(FOLDER_NOTE_DEFAULT_SETTINGS, await this.loadData());
+        this.settings = Object.assign({}, FOLDER_NOTE_DEFAULT_SETTINGS, await this.loadData());
         this.updateFolderNote();
     }
 

@@ -1,5 +1,5 @@
 
-import { App, MarkdownView, MarkdownPostProcessorContext} from "obsidian";
+import { App, MarkdownPostProcessorContext } from "obsidian";
 import { FolderBrief } from './folder-brief';
 import { FolderNote } from './folder-note';
 import { CardBlock } from './card-item';
@@ -34,7 +34,7 @@ export class ccardProcessor {
                 }
             }
             else if (yaml.type == 'folder_brief_live') {
-                const docEl = await this.docElemFolderBriefLive(yaml, folderNote);
+                const docEl = await this.docElemFolderBriefLive(yaml, folderNote, ctx.sourcePath);
                 if (docEl) {
                     el.appendChild(docEl);
                 }
@@ -57,10 +57,8 @@ export class ccardProcessor {
     }
 
     // folder_brief_live
-    async docElemFolderBriefLive(yaml: any, folderNote: FolderNote) {
+    async docElemFolderBriefLive(yaml: any, folderNote: FolderNote, notePath: string) {
         var folderPath = '';
-        const activeFile = this.app.workspace.getActiveFile();
-        var notePath = activeFile.path;
         if (yaml.folder) {
             let folderExist = await this.app.vault.adapter.exists(yaml.folder);
             if (folderExist) folderPath = yaml.folder;
@@ -70,26 +68,23 @@ export class ccardProcessor {
         }
         
         if (folderPath.length > 0) {
-            const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-            if (view) {
-                let folderBrief = new FolderBrief(this.app);
+            let folderBrief = new FolderBrief(this.app);
 
-                // brief options
-                if (yaml.briefMax) {
-                    folderBrief.briefMax = yaml.briefMax;
-                }
-                if (yaml.noteOnly != undefined) {
-                    folderBrief.noteOnly = yaml.noteOnly;
-                }
-
-                // cards options
-                let briefCards = await folderBrief.makeBriefCards(folderPath, notePath);
-                briefCards.fromYamlOptions(yaml);
-                
-                // generate el
-                const ccardElem = briefCards.getDocElement(this.app);
-                return ccardElem;
+            // brief options
+            if (yaml.briefMax) {
+                folderBrief.briefMax = yaml.briefMax;
             }
+            if (yaml.noteOnly != undefined) {
+                folderBrief.noteOnly = yaml.noteOnly;
+            }
+
+            // cards options
+            let briefCards = await folderBrief.makeBriefCards(folderPath, notePath);
+            briefCards.fromYamlOptions(yaml);
+            
+            // generate el
+            const ccardElem = briefCards.getDocElement(this.app);
+            return ccardElem;
         }
         return null;
     }

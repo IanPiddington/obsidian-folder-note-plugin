@@ -1,5 +1,5 @@
 
-import { App, MarkdownView, TFile, } from "obsidian";
+import { App } from "obsidian";
 import { FolderBrief } from './folder-brief';
 
 // ------------------------------------------------------------
@@ -83,29 +83,16 @@ export class FolderNote {
 
     // set by folder element
     setByFolderElement(folderItemEl: Element) {
-        var folderPath = '';
-        var folderName = '';
+        this.emptyPath();
 
-        var className = folderItemEl.className.toString();
-        var folderElem = folderItemEl;
-        if (className.contains('nav-folder-title-content')) {
-            folderName = folderElem.getText();
-            folderElem = folderItemEl.parentElement;
-            folderPath = folderElem.attributes.getNamedItem('data-path').textContent;
-        }
-        else if (className.contains('nav-folder-title')) {
-            folderPath = folderItemEl.attributes.getNamedItem('data-path').textContent;
-            folderName = folderItemEl.lastElementChild.getText();
-        }
+        // only the title of a folder, not its collapse arrow
+        const isTitle = folderItemEl.hasClass('nav-folder-title-content')
+            || folderItemEl.hasClass('nav-folder-title');
+        const folderElem = isTitle ? folderItemEl.closest('.nav-folder-title') : null;
 
-        // fix the folder path
-        if (folderPath.length > 0) {
-            var slashLast = folderPath.lastIndexOf('/');
-            var folderPathLast = folderPath.split('/').pop();
-            if (folderPathLast != folderName) {
-                folderPath = folderPath.substring(0, slashLast + 1) + folderName;
-            }
-        }
+        // other views use the same classes, but without a path
+        const folderPath = folderElem?.getAttribute('data-path');
+        if (!folderPath || folderPath == '/') return folderItemEl;
 
         // set to mine
         this.setByFolderPath(folderPath);
@@ -226,16 +213,16 @@ export class FolderNote {
         if (this.method == NoteFileMethod.Outside) {
             let folderExists = await this.app.vault.adapter.exists(this.folderPath);
             if (!folderExists) {
-                await this.app.vault.adapter.mkdir(this.folderPath);
+                await this.app.vault.createFolder(this.folderPath);
             }
         }
         else if (this.method == NoteFileMethod.Inside) {
             var folderPath = this.notePath.substring(0, this.notePath.length-3);
             let folderExists = await this.app.vault.adapter.exists(folderPath);
             if (!folderExists) {
-                await this.app.vault.adapter.mkdir(folderPath);
+                await this.app.vault.createFolder(folderPath);
                 var newNotePath = folderPath + '/' + this.noteBase + '.md';
-                await this.app.vault.adapter.rename(this.notePath, newNotePath);
+                await this.renamePath(this.notePath, newNotePath);
                 this.app.workspace.openLinkText(newNotePath, '', false, { active: true });
             }
         }
@@ -249,13 +236,13 @@ export class FolderNote {
             .replace(/{{FOLDER_NAME}}/g, folderName)
             .replace(/{{FOLDER_PATH}}/g, this.folderPath)
         // keyword: {{FOLDER_BRIEF}}
-        if (content.contains('{{FOLDER_BRIEF}}')) {
+        if (content.includes('{{FOLDER_BRIEF}}')) {
             let folderBrief = new FolderBrief(this.app);
             let briefCards = await folderBrief.makeBriefCards(this.folderPath, this.notePath);
             content = content.replace('{{FOLDER_BRIEF}}', briefCards.getYamlCode());
         }
         // keyword: {{FOLDER_BRIEF_LIVE}}
-        if (content.contains('{{FOLDER_BRIEF_LIVE}}')) {
+        if (content.includes('{{FOLDER_BRIEF_LIVE}}')) {
             const briefLiveCode = '\n```ccard\ntype: folder_brief_live\n```\n';
             content = content.replace('{{FOLDER_BRIEF_LIVE}}', briefLiveCode);
         }
@@ -274,12 +261,10 @@ export class FolderNote {
             parentElem = parentElem.parentElement;
             fileSelector = ':scope > div.nav-file > div.nav-file-title';
         }
-        var noteBase = this.noteBase;
+        var notePath = this.notePath;
         parentElem.querySelectorAll(fileSelector)
             .forEach(function (fileElem) {
-                var fileNodeTitle = fileElem.firstElementChild.textContent;
-                // console.log('fileNoteTitle: ', fileNodeTitle);
-                if (hideSetting && (fileNodeTitle == noteBase)) {
+                if (hideSetting && (fileElem.getAttribute('data-path') == notePath)) {
                     fileElem.addClass('is-folder-note');
                 }
                 else if (!isOutsideMethod) {
@@ -315,6 +300,17 @@ export class FolderNote {
         }
     }
 
+    // rename through Obsidian, so that links to the file are updated
+    async renamePath(oldPath: string, newPath: string) {
+        const file = this.app.vault.getAbstractFileByPath(oldPath);
+        if (file) {
+            await this.app.fileManager.renameFile(file, newPath);
+        }
+        else {
+            await this.app.vault.adapter.rename(oldPath, newPath);
+        }
+    }
+
     // sync folder / note name
     async syncName(newPath: any, oldPath: any) {
         if (this.method == NoteFileMethod.Outside) {
@@ -337,7 +333,7 @@ export class FolderNote {
                 var oldNotePaths = this.getFolderNotePath(oldPath);
                 var newNotePaths = this.getFolderNotePath(newPath.path);
                 if (oldNotePaths[1] != newNotePaths[1]) {
-                    await this.app.vault.adapter.rename(oldNotePaths[0], newNotePaths[0]);
+                    await this.renamePath(oldNotePaths[0], newNotePaths[0]);
                 }
             }
         }
@@ -349,7 +345,7 @@ export class FolderNote {
                 // console.log('newPath: ', newPath.path);
                 var oldFolderPath = this.getNoteFolderPath(oldPath);
                 var newFolderPath = this.getNoteFolderPath(newPath.path);
-                await this.app.vault.adapter.rename(oldFolderPath, newFolderPath);
+                await this.renamePath(oldFolderPath, newFolderPath);
             }
         }
     }
@@ -405,7 +401,7 @@ export class FolderNote {
                     var newFolderPath = this.filesToRename[1];
                     // console.log('Mod Old Path:', oldFolderPath);
                     // console.log('Mod New Path:', newFolderPath);
-                    this.app.vault.adapter.rename(oldFolderPath, newFolderPath);
+                    this.renamePath(oldFolderPath, newFolderPath);
                     this.filesToRename = [];
                     this.filesToRenameSet = false;
                 }

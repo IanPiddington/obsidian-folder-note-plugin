@@ -1,6 +1,14 @@
 # Change log of Folder Note Plugin
 
 
+## 0.8.x
+
+- work with current versions of Obsidian, needs 1.0.0 or later (0.8.0)
+- fix the Insert Folder Brief command (0.8.0)
+- keep links to a folder note working when it is renamed (0.8.0)
+- Shift + Click and Alt + Click select folders without opening their note (0.8.0)
+- replace theme colors that Obsidian has removed (0.8.0)
+
 ## 0.7.x
 
 - use {{FOLDER_BRIEF_LIVE}} for default inital content (0.7.2)

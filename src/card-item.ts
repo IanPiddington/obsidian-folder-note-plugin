@@ -212,7 +212,7 @@ export class CardItem {
                 headEl.addClass('thumb-color');
                 headEl.setAttr('style', `background-color: ${this.headImage};`);
             }
-            else if (this.headImage.contains("://")) {
+            else if (this.headImage.includes("://")) {
                 // app local image
                 headEl.addClass('thumb');
                 headEl.setAttr('style', `background-image: url(${this.headImage});`);
@@ -227,7 +227,7 @@ export class CardItem {
                         imageUrl = imagePrefix + this.headImage;
                     }
                 }
-                if (!imageUrl.contains('://')) {
+                if (!imageUrl.includes('://')) {
                     imageUrl = app.vault.adapter.getResourcePath(imageUrl);
                 }
                 headEl.addClass('thumb');
